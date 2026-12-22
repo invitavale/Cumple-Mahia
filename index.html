@@ -320,6 +320,11 @@ section{position:relative}
 .cant{display:flex;align-items:center;justify-content:space-between;background:#fff;border:2px solid #BCD4F3;border-radius:14px;padding:6px 6px 6px 14px;font-weight:800}
 .cant button{width:44px;height:44px;border:0;border-radius:12px;background:var(--tile);color:var(--navy);font:800 22px Nunito;cursor:pointer}
 .cant output{min-width:26px;text-align:center;font:400 22px var(--tit)}
+.rsvp fieldset{border:0;margin:0;padding:0;display:grid;gap:12px}
+.rsvp legend{padding:0;margin-bottom:6px;font-size:14px;font-weight:800}
+.op.tres{grid-template-columns:repeat(3,1fr)}
+.op.tres button{font-size:22px}
+.rsvp .opc{font-weight:600;color:#4F6799}
 .enviar{min-height:56px;border:0;border-radius:999px;background:#2A4A8A;color:#fff;font:400 18px var(--tit);box-shadow:0 6px 0 #1D3566;cursor:pointer}
 #gracias{display:none;text-align:center;margin-top:18px}
 </style>
@@ -331,24 +336,31 @@ section{position:relative}
   </div>
   <form id="form" novalidate>
     <label for="fNombre">Tu nombre
-      <input id="fNombre" name="nombre" autocomplete="name" required placeholder="Ej.: Familia Pérez">
+      <input id="fNombre" name="nombre" autocomplete="name" maxlength="80" required placeholder="Nombre y apellido">
     </label>
-    <div class="op" role="group" aria-label="¿Asistirás?">
-      <button type="button" id="si" aria-pressed="true">Sí, ahí estaré</button>
-      <button type="button" id="no" aria-pressed="false">No podré ir</button>
-    </div>
-    <div class="cant" id="cantBox"><span>¿Cuántas personas?</span><span style="display:flex;align-items:center;gap:8px"><button type="button" id="menos" aria-label="Menos personas">−</button><output id="cant">1</output><button type="button" id="mas" aria-label="Más personas">+</button></span></div>
-    <label for="fMsj">Mensaje para <span data-nombre>Valentina</span> (opcional)
-      <textarea id="fMsj" rows="3" placeholder="¡Feliz cumpleaños!"></textarea>
+    <fieldset>
+      <legend>¿Vas a asistir?</legend>
+      <div class="op">
+        <button type="button" id="si" aria-pressed="false">Sí, ahí estaré</button>
+        <button type="button" id="no" aria-pressed="false">No podré ir</button>
+      </div>
+    </fieldset>
+    <fieldset id="cantBox" hidden>
+      <legend>¿Cuántas personas van, contándote a ti?</legend>
+      <div class="op tres" id="cantOp"></div>
+      <div id="acomp" style="display:grid;gap:12px"></div>
+    </fieldset>
+    <label for="fMsj"><span>Mensaje para <span data-nombre>Mahia</span> <span class="opc">(opcional)</span></span>
+      <textarea id="fMsj" rows="3" maxlength="400" placeholder="Escribe unas palabras bonitas"></textarea>
     </label>
-    <p id="err" role="alert" style="display:none;margin:0;color:#B3261E;font-weight:800">Escribe tu nombre para confirmar.</p>
-    <button class="enviar" type="submit">Confirmar asistencia</button>
+    <p id="err" role="alert" style="margin:0;color:#B3261E;font-weight:800" hidden></p>
+    <button class="enviar" type="submit">Confirmar</button>
   </form>
   <div id="gracias">
-    <h3 style="font-size:24px;margin:0 0 8px">¡Gracias!</h3>
-    <p style="margin:0 0 14px">Toca el botón para enviar tu confirmación por WhatsApp.</p>
+    <h3 style="font-size:24px;margin:0 0 8px">Falta un paso</h3>
+    <p style="margin:0 0 14px">Toca el botón y envía el mensaje por WhatsApp para que tu respuesta llegue.</p>
     <a class="btn" id="waLink" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
-    <p style="margin:12px 0 0;font-size:14px">o escribe al <b data-tel>809-000-0000</b></p>
+    <button class="btn2" type="button" id="cambiar" style="margin-top:14px">Cambiar mi respuesta</button>
   </div>
 </section>
 
@@ -383,7 +395,7 @@ section{position:relative}
 </section>
 </main>
 
-<!-- AVISO: DESLIZA (sale 3 segundos después de entrar y se va al hacer scroll) -->
+<!-- AVISO: DESLIZA (sale tras 2.5 segundos sin bajar, en toda la invitación menos al final) -->
 <style>
 #desliza{position:fixed;z-index:40;right:max(5px,calc(50% - 214px));bottom:16px;width:74px;padding:9px 0 7px;display:flex;flex-direction:column;align-items:center;gap:3px;border:2px solid var(--gold);border-radius:24px;background:var(--cream);color:var(--navy);font:400 16px/1.1 var(--tit);cursor:pointer;box-shadow:0 8px 18px rgba(42,74,138,.28);opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .5s,transform .5s,visibility .5s}
 #desliza.on{opacity:1;visibility:visible;transform:none}
@@ -432,7 +444,7 @@ const CONFIG = {
   mapa: 'https://maps.google.com/?q=19.035858,-70.096718',                                 // pega el link de Google Maps entre las comillas: el botón "Ver ubicación" lo abre
   // Confirmación: pon el número y aparece el formulario
   whatsapp: '',                             // ej. '18091234567'
-  telVisible: '',                           // ej. '809-123-4567'
+  maxPersonas: 3,                           // máximo de personas por confirmación
   limite: '',                               // ej. '5 de enero'
   // Regalos: llena banco o regalos y aparece la sección
   banco: {},                                // ej. { Banco: '...', Titular: '...', Cuenta: '...', Tipo: '...' }
@@ -463,7 +475,6 @@ $('#confirmar').hidden = !CONFIG.whatsapp;
 if (!CONFIG.mapa) { $('#mapa').removeAttribute('target'); $('#mapa').addEventListener('click', (e) => { e.preventDefault(); $('#mapaAviso').hidden = false; }); }
 if (!CONFIG.limite) $('[data-limite]').parentElement.hidden = true;
 setAll('[data-limite]', CONFIG.limite);
-setAll('[data-tel]', CONFIG.telVisible);
 $('#mapa').href = CONFIG.mapa;
 $('#mapa').target = '_blank'; $('#mapa').rel = 'noopener';
 
@@ -478,10 +489,10 @@ tNom.innerHTML = '';
 /* invitado personalizado: ?invitados=Familia%20Pérez&acomp=2 */
 const qs = new URLSearchParams(location.search);
 const invitados = qs.get('invitados');
-let maxCant = 10;
+let maxCant = CONFIG.maxPersonas;
 if (invitados) {
   const acomp = parseInt(qs.get('acomp') || '0', 10) || 0;
-  maxCant = acomp + 1;
+  maxCant = Math.min(CONFIG.maxPersonas, acomp + 1);
   const inv = $('#invitado');
   inv.textContent = 'Invitación para: ' + invitados + (maxCant > 1 ? ' · ' + maxCant + ' personas' : '');
   inv.style.display = 'block';
@@ -562,27 +573,46 @@ $('#copiar').addEventListener('click', async () => {
 });
 
 /* confirmación */
-let va = true, cant = 1;
-const si = $('#si'), no = $('#no'), out = $('#cant');
-const setVa = (v) => { va = v; si.setAttribute('aria-pressed', v); no.setAttribute('aria-pressed', !v); $('#cantBox').style.display = v ? 'flex' : 'none'; };
+let va = null, cant = 1;
+const si = $('#si'), no = $('#no'), err = $('#err'), acompBox = $('#acomp');
+const error = (t, campo) => { err.textContent = t; err.hidden = !t; if (campo) campo.focus(); };
+const setCant = (n) => {
+  cant = n;
+  document.querySelectorAll('#cantOp button').forEach((b, i) => b.setAttribute('aria-pressed', i + 1 === n));
+  // un campo opcional por cada acompañante, sin borrar lo ya escrito
+  for (let i = 2; i <= maxCant; i++) $('#lab' + i).hidden = i > n;
+};
+for (let i = 1; i <= maxCant; i++) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = i; b.setAttribute('aria-label', i + (i === 1 ? ' persona' : ' personas'));
+  b.addEventListener('click', () => setCant(i));
+  $('#cantOp').appendChild(b);
+  if (i > 1) acompBox.insertAdjacentHTML('beforeend', '<label id="lab' + i + '"><span>Nombre de la persona ' + i + ' <span class="opc">(opcional)</span></span><input id="ac' + i + '" maxlength="80" autocomplete="off"></label>');
+}
+$('#cantOp').style.gridTemplateColumns = 'repeat(' + maxCant + ',1fr)';
+setCant(1);
+const setVa = (v) => { va = v; si.setAttribute('aria-pressed', v); no.setAttribute('aria-pressed', !v); $('#cantBox').hidden = !v; error(''); };
 si.addEventListener('click', () => setVa(true));
 no.addEventListener('click', () => setVa(false));
-$('#mas').addEventListener('click', () => { cant = Math.min(maxCant, cant + 1); out.textContent = cant; });
-$('#menos').addEventListener('click', () => { cant = Math.max(1, cant - 1); out.textContent = cant; });
 $('#form').addEventListener('submit', (e) => {
   e.preventDefault();
   const nombre = $('#fNombre').value.trim();
-  if (!nombre) { $('#err').style.display = 'block'; $('#fNombre').focus(); return; }
-  $('#err').style.display = 'none';
+  if (!nombre) return error('Escribe tu nombre para confirmar.', $('#fNombre'));
+  if (va === null) return error('Marca si vas a asistir o no.', si);
+  error('');
   const msj = $('#fMsj').value.trim();
-  const texto = va
-    ? '¡Hola! Confirmo mi asistencia al cumpleaños de ' + CONFIG.nombre + '.\nNombre: ' + nombre + '\nPersonas: ' + cant + (msj ? '\nMensaje: ' + msj : '')
-    : 'Hola, lamentablemente no podré asistir al cumpleaños de ' + CONFIG.nombre + '.\nNombre: ' + nombre + (msj ? '\nMensaje: ' + msj : '');
-  $('#waLink').href = 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(texto);
+  const l = [];
+  if (va) {
+    l.push('¡Hola! Confirmo que *SÍ* asistiré al cumpleaños de ' + CONFIG.nombre + '.', 'Personas: ' + cant, '1. ' + nombre);
+    for (let i = 2; i <= cant; i++) l.push(i + '. ' + ($('#ac' + i).value.trim() || 'Acompañante'));
+  } else l.push('Hola, *NO* podré asistir al cumpleaños de ' + CONFIG.nombre + '.', 'Nombre: ' + nombre);
+  if (msj) l.push('Mensaje: ' + msj);
+  $('#waLink').href = 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(l.join('\n'));
   $('#form').style.display = 'none';
   $('#gracias').style.display = 'block';
   if (window.confetti && va) confetti({ particleCount: 120, spread: 80, origin: { y: .6 } });
 });
+$('#cambiar').addEventListener('click', () => { $('#gracias').style.display = 'none'; $('#form').style.display = ''; });
 
 /* animaciones */
 const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -693,14 +723,29 @@ $('#abrir').addEventListener('click', () => {
 
 /* pasar de la tarjeta a la invitación (sola, o antes si tocan la tarjeta) */
 const desliza = $('#desliza');
+// Sale cada vez que la persona pasa 2.5 segundos sin bajar, hasta llegar al final
 function avisarDesliza() {
-  const espera = setTimeout(() => desliza.classList.add('on'), 3000);
-  const quitar = () => {
-    if (window.scrollY < 40) return;
-    clearTimeout(espera); desliza.classList.remove('on');
-    window.removeEventListener('scroll', quitar);
+  let espera;
+  const puede = () => {
+    const y = window.innerHeight;
+    if (window.scrollY + y >= document.documentElement.scrollHeight - 80) return false;      // ya llegó al final
+    if (banco.classList.contains('on')) return false;
+    if (document.activeElement && document.activeElement.matches('input, textarea')) return false; // está escribiendo
+    const f = $('#confirmar').getBoundingClientRect();
+    return !(f.height && f.top < y - 16 && f.bottom > y - 100);                              // no tapar el formulario
   };
-  window.addEventListener('scroll', quitar, { passive: true });
+  const contar = () => {
+    clearTimeout(espera);
+    espera = setTimeout(() => { if (puede()) desliza.classList.add('on'); else contar(); }, 2500);
+  };
+  let ultimo = window.scrollY;
+  window.addEventListener('scroll', () => {
+    if (Math.abs(window.scrollY - ultimo) < 4) return;
+    ultimo = window.scrollY;
+    desliza.classList.remove('on'); contar();
+  }, { passive: true });
+  document.addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) { desliza.classList.remove('on'); contar(); } });
+  contar();
 }
 desliza.addEventListener('click', () => window.scrollBy({ top: window.innerHeight * .85, behavior: 'smooth' }));
 let entrando = false;
