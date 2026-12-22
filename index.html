@@ -351,15 +351,14 @@ section{position:relative}
       <div id="acomp" style="display:grid;gap:12px"></div>
     </fieldset>
     <label for="fMsj"><span>Mensaje para <span data-nombre>Mahia</span> <span class="opc">(opcional)</span></span>
-      <textarea id="fMsj" rows="3" maxlength="400" placeholder="Escribe unas palabras bonitas"></textarea>
+      <textarea id="fMsj" rows="3" maxlength="230" placeholder="Escribe unas palabras bonitas"></textarea>
     </label>
     <p id="err" role="alert" style="margin:0;color:#B3261E;font-weight:800" hidden></p>
     <button class="enviar" type="submit">Confirmar</button>
   </form>
   <div id="gracias">
-    <h3 style="font-size:24px;margin:0 0 8px">Falta un paso</h3>
-    <p style="margin:0 0 14px">Toca el botón y envía el mensaje por WhatsApp para que tu respuesta llegue.</p>
-    <a class="btn" id="waLink" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+    <h3 style="font-size:28px;margin:0 0 8px" id="graciasT" tabindex="-1">¡Gracias!</h3>
+    <p style="margin:0" id="graciasP" role="status"></p>
     <button class="btn2" type="button" id="cambiar" style="margin-top:14px">Cambiar mi respuesta</button>
   </div>
 </section>
@@ -442,8 +441,8 @@ const CONFIG = {
   direccion: 'Casa 480',
   vestimenta: 'Colores pastel',
   mapa: 'https://maps.google.com/?q=19.035858,-70.096718',                                 // pega el link de Google Maps entre las comillas: el botón "Ver ubicación" lo abre
-  // Confirmación: pon el número y aparece el formulario
-  whatsapp: '',                             // ej. '18091234567'
+  // Confirmación: se guarda en Supabase (Invitavale) y se ve en /confirmaciones/
+  confirmacion: 'cumple-mahia',             // déjalo vacío para ocultar el formulario
   maxPersonas: 3,                           // máximo de personas por confirmación
   limite: '',                               // ej. '5 de enero'
   // Regalos: llena banco o regalos y aparece la sección
@@ -471,7 +470,7 @@ $('#ahoraTxt').textContent = fraseAhora; $('#ahora').setAttribute('aria-label', 
 const hayBanco = Object.keys(CONFIG.banco).length > 0, hayLista = CONFIG.regalos.length > 0;
 $('#seccion-regalos').hidden = !hayBanco && !hayLista;
 $('#elegirLista').hidden = !hayLista; $('#elegirEfectivo').hidden = !hayBanco;
-$('#confirmar').hidden = !CONFIG.whatsapp;
+$('#confirmar').hidden = !CONFIG.confirmacion;
 if (!CONFIG.mapa) { $('#mapa').removeAttribute('target'); $('#mapa').addEventListener('click', (e) => { e.preventDefault(); $('#mapaAviso').hidden = false; }); }
 if (!CONFIG.limite) $('[data-limite]').parentElement.hidden = true;
 setAll('[data-limite]', CONFIG.limite);
@@ -587,30 +586,45 @@ for (let i = 1; i <= maxCant; i++) {
   b.type = 'button'; b.textContent = i; b.setAttribute('aria-label', i + (i === 1 ? ' persona' : ' personas'));
   b.addEventListener('click', () => setCant(i));
   $('#cantOp').appendChild(b);
-  if (i > 1) acompBox.insertAdjacentHTML('beforeend', '<label id="lab' + i + '"><span>Nombre de la persona ' + i + ' <span class="opc">(opcional)</span></span><input id="ac' + i + '" maxlength="80" autocomplete="off"></label>');
+  if (i > 1) acompBox.insertAdjacentHTML('beforeend', '<label id="lab' + i + '"><span>Nombre de la persona ' + i + ' <span class="opc">(opcional)</span></span><input id="ac' + i + '" maxlength="60" autocomplete="off"></label>');
 }
 $('#cantOp').style.gridTemplateColumns = 'repeat(' + maxCant + ',1fr)';
 setCant(1);
 const setVa = (v) => { va = v; si.setAttribute('aria-pressed', v); no.setAttribute('aria-pressed', !v); $('#cantBox').hidden = !v; error(''); };
 si.addEventListener('click', () => setVa(true));
 no.addEventListener('click', () => setVa(false));
-$('#form').addEventListener('submit', (e) => {
+const SB = 'https://nsujtmfmyoeibbvwkzez.supabase.co/rest/v1/rpc/', SB_KEY = 'sb_publishable_vngm39TRXt50jchjL2_gGQ_kZIl_n_P';
+$('#form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const boton = $('#form .enviar');
+  if (boton.disabled) return;
   const nombre = $('#fNombre').value.trim();
-  if (!nombre) return error('Escribe tu nombre para confirmar.', $('#fNombre'));
+  if (nombre.length < 2) return error('Escribe tu nombre para confirmar.', $('#fNombre'));
   if (va === null) return error('Marca si vas a asistir o no.', si);
   error('');
-  const msj = $('#fMsj').value.trim();
-  const l = [];
-  if (va) {
-    l.push('¡Hola! Confirmo que *SÍ* asistiré al cumpleaños de ' + CONFIG.nombre + '.', 'Personas: ' + cant, '1. ' + nombre);
-    for (let i = 2; i <= cant; i++) l.push(i + '. ' + ($('#ac' + i).value.trim() || 'Acompañante'));
-  } else l.push('Hola, *NO* podré asistir al cumpleaños de ' + CONFIG.nombre + '.', 'Nombre: ' + nombre);
-  if (msj) l.push('Mensaje: ' + msj);
-  $('#waLink').href = 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(l.join('\n'));
-  $('#form').style.display = 'none';
-  $('#gracias').style.display = 'block';
-  if (window.confetti && va) confetti({ particleCount: 120, spread: 80, origin: { y: .6 } });
+  const otros = [];
+  if (va) for (let i = 2; i <= cant; i++) otros.push($('#ac' + i).value.trim() || '(sin nombre)');
+  // la primera línea lleva los acompañantes; el panel la separa del mensaje
+  const mensaje = 'Acompañantes: ' + (otros.join(' · ') || 'ninguno') + '\n' + $('#fMsj').value.trim();
+  boton.disabled = true; boton.textContent = 'Enviando…';
+  try {
+    const res = await fetch(SB + 'rsvp_abierto_confirmar', {
+      method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_event: CONFIG.confirmacion, p_nombre: nombre, p_telefono: null, p_asiste: va, p_personas: va ? cant : 0, p_mensaje: mensaje })
+    });
+    if (!res.ok) throw new Error(res.status);
+    $('#graciasP').textContent = va
+      ? 'Tu asistencia quedó confirmada para ' + cant + (cant === 1 ? ' persona' : ' personas') + '. ¡Nos vemos en la fiesta!'
+      : 'Gracias por avisarnos. ¡Te vamos a extrañar!';
+    $('#fNombre').readOnly = true; // al cambiar la respuesta se actualiza la misma, no se duplica
+    $('#form').style.display = 'none'; $('#gracias').style.display = 'block';
+    $('#graciasT').focus({ preventScroll: true });
+    $('#confirmar').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (window.confetti && va) confetti({ particleCount: 120, spread: 80, origin: { y: .6 }, colors: ['#A9CCF5', '#6E9FE0', '#DDAA3F', '#ffffff'] });
+  } catch (x) {
+    error('No se pudo enviar. Revisa tu internet y vuelve a intentarlo.');
+  }
+  boton.disabled = false; boton.textContent = 'Confirmar';
 });
 $('#cambiar').addEventListener('click', () => { $('#gracias').style.display = 'none'; $('#form').style.display = ''; });
 

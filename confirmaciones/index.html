@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Confirmaciones · Cumpleaños de Mahia</title>
+<style>
+@font-face{font-family:"Great Vibes";src:url(../fonts/great-vibes-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Berkshire Swash";src:url(../fonts/berkshire-swash-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:400 600;src:url(../fonts/nunito-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:700 900;src:url(../fonts/nunito-latin-800-normal.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--navy:#2A4A8A;--suave:#4F6799;--cream:#FFFBF3;--gold:#DDAA3F;--tinta:#8A6010;--line:#BCD4F3;--tile:#E1EDFC;--tit:"Berkshire Swash",Georgia,serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;font:600 16px/1.5 Nunito,system-ui,sans-serif;color:var(--navy);background:repeating-linear-gradient(90deg,#EAF2FD 0 22px,#F4F8FE 22px 44px)}
+main{max-width:560px;margin:0 auto;padding:22px 16px 60px}
+header{text-align:center}header img{width:110px;margin:0 auto;display:block}
+h1{margin:2px 0 0;font:400 60px/1.15 "Great Vibes",cursive}
+header p{margin:0;font:400 19px var(--tit);color:var(--tinta)}
+.total{margin:20px 0 12px;background:var(--cream);border:3px solid var(--gold);border-radius:26px;padding:16px;text-align:center}
+.total b{display:block;font:400 62px/1.2 var(--tit)}
+.total span{font-weight:800}
+.total p{margin:6px 0 0;color:var(--suave)}
+.filtros{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button,input{font:inherit;color:inherit}
+.filtros button{min-height:46px;border:2px solid var(--line);border-radius:14px;background:#fff;font-weight:800;cursor:pointer}
+.filtros button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+li{background:#fff;border:2px solid var(--line);border-radius:20px;padding:14px 16px}
+.fila{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.nom{font-size:18px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.est{flex:none;border-radius:999px;padding:3px 11px;font-size:14px;font-weight:800;background:#DCF1DF;color:#1E5B2B}
+.est.no{background:#F6E1E1;color:#8A2525}
+.otros{margin:4px 0 0;padding-left:20px;overflow-wrap:anywhere}
+.msj{margin:10px 0 0;padding:10px 12px;background:var(--tile);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pie{margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--suave)}
+.quitar{border:0;background:none;min-height:40px;padding:0 4px;color:#8A2525;text-decoration:underline;cursor:pointer}
+.vacio{text-align:center;padding:26px 10px;color:var(--suave)}
+.act{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;font-size:14px;color:var(--suave);flex-wrap:wrap}
+.btn{min-height:46px;padding:0 22px;border:3px solid var(--gold);border-radius:999px;background:var(--navy);color:#fff;font:400 17px var(--tit);cursor:pointer}
+#entrar{margin:24px auto 0;max-width:360px;background:var(--cream);border:3px solid var(--gold);border-radius:26px;padding:22px;display:grid;gap:12px;text-align:center}
+#entrar input{min-height:50px;border:2px solid var(--line);border-radius:14px;background:#fff;text-align:center;font-weight:800;letter-spacing:2px;text-transform:uppercase;width:100%}
+.err{margin:0;color:#B3261E;font-weight:800;text-align:center}
+:focus-visible{outline:3px solid #C48F25;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <header><img src="../img/tiara.webp" alt=""><h1>Mahia</h1><p>Confirmaciones de su cumpleaños</p></header>
+  <form id="entrar" hidden>
+    <label for="pin">Escribe tu clave para ver la lista</label>
+    <input id="pin" autocomplete="off" autocapitalize="characters">
+    <button class="btn">Ver confirmaciones</button>
+  </form>
+  <p class="err" id="err" role="alert" style="margin-top:14px" hidden></p>
+  <div id="panel" hidden>
+    <div class="total"><b id="tot">0</b><span id="totT">personas van a asistir</span><p id="res"></p></div>
+    <div class="filtros" id="filtros"><button data-f="todos" aria-pressed="true"></button><button data-f="si" aria-pressed="false"></button><button data-f="no" aria-pressed="false"></button></div>
+    <ul id="lista"></ul>
+    <p class="vacio" id="vacio" hidden></p>
+    <div class="act"><span id="hora"></span><button class="btn" id="act" type="button">Actualizar</button></div>
+  </div>
+</main>
+<script>
+const EVENTO = 'cumple-mahia', LL = 'mahia-confirmaciones';
+const SB = 'https://nsujtmfmyoeibbvwkzez.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_vngm39TRXt50jchjL2_gGQ_kZIl_n_P';
+const $ = (s) => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+let pin = decodeURIComponent(location.hash.slice(1)), datos = [], filtro = 'todos';
+if (!pin) try { pin = localStorage.getItem(LL) || ''; } catch (e) {}
+const rpc = async (f, b) => {
+  const r = await fetch(SB + f, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_event: EVENTO, p_pin: pin, ...b }) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || 'red');
+  return j;
+};
+const error = (t) => { $('#err').textContent = t; $('#err').hidden = !t; };
+const personas = (n) => n + (n === 1 ? ' persona' : ' personas');
+const separar = (m) => {
+  const x = /^Acompañantes: ([^\n]*)(?:\n([\s\S]*))?$/.exec(m || '');
+  if (!x) return { otros: [], msj: m || '' };
+  return { otros: x[1] === 'ninguno' ? [] : x[1].split(' · '), msj: (x[2] || '').trim() };
+};
+const pintar = () => {
+  const si = datos.filter((d) => d.asiste), no = datos.filter((d) => !d.asiste);
+  const t = si.reduce((a, d) => a + d.personas, 0);
+  $('#tot').textContent = t; $('#totT').textContent = t === 1 ? 'persona va a asistir' : 'personas van a asistir';
+  $('#res').textContent = datos.length ? datos.length + (datos.length === 1 ? ' respuesta recibida' : ' respuestas recibidas') : '';
+  const n = { todos: 'Todos ' + datos.length, si: 'Van ' + si.length, no: 'No van ' + no.length };
+  document.querySelectorAll('#filtros button').forEach((b) => { b.textContent = n[b.dataset.f]; b.setAttribute('aria-pressed', b.dataset.f === filtro); });
+  const ver = filtro === 'si' ? si : filtro === 'no' ? no : datos;
+  $('#vacio').hidden = ver.length > 0;
+  $('#vacio').textContent = datos.length ? 'No hay respuestas en esta lista.' : 'Todavía nadie ha respondido. Cuando un invitado confirme, aparecerá aquí.';
+  const ul = $('#lista'); ul.textContent = '';
+  ver.forEach((d) => {
+    const li = el('li'), f = el('div', 'fila'), { otros, msj } = separar(d.mensaje);
+    f.append(el('div', 'nom', d.nombre), el('span', 'est' + (d.asiste ? '' : ' no'), d.asiste ? 'Van ' + d.personas : 'No va'));
+    if (d.asiste && d.personas === 1) f.lastChild.textContent = 'Va 1';
+    li.append(f);
+    if (d.asiste && otros.length) { const o = el('ul', 'otros'); o.style.cssText = 'list-style:disc;gap:0;display:block'; otros.forEach((x) => { const q = el('div', '', '+ ' + (x === '(sin nombre)' ? 'Acompañante sin nombre' : x)); o.append(q); }); o.style.paddingLeft = '0'; li.append(o); }
+    if (msj) li.append(el('p', 'msj', msj));
+    const p = el('div', 'pie'), q = el('button', 'quitar', 'Quitar'); q.type = 'button';
+    q.setAttribute('aria-label', 'Quitar la respuesta de ' + d.nombre);
+    q.onclick = async () => {
+      if (!q.dataset.ok) { q.dataset.ok = 1; q.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { delete q.dataset.ok; q.textContent = 'Quitar'; }, 4000); return; }
+      try { await rpc('rsvp_abierto_eliminar', { p_id: d.id }); await cargar(); } catch (e) { error('No se pudo quitar. Inténtalo de nuevo.'); }
+    };
+    p.append(el('span', '', new Date(d.actualizado || d.creado).toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })), q);
+    li.append(p); ul.append(li);
+  });
+};
+const cargar = async () => {
+  try {
+    datos = await rpc('rsvp_abierto_panel'); error('');
+    try { localStorage.setItem(LL, pin); } catch (e) {}
+    $('#entrar').hidden = true; $('#panel').hidden = false; pintar();
+    $('#hora').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' });
+  } catch (e) {
+    if (/PIN/.test(e.message)) { pin = ''; try { localStorage.removeItem(LL); } catch (x) {} $('#panel').hidden = true; $('#entrar').hidden = false; error('La clave no es correcta.'); }
+    else { error('No se pudo cargar la lista. Revisa tu internet y vuelve a intentarlo.'); if ($('#panel').hidden) $('#entrar').hidden = false; }
+  }
+};
+$('#entrar').onsubmit = (e) => { e.preventDefault(); pin = $('#pin').value.trim(); if (pin) cargar(); };
+$('#act').onclick = cargar;
+$('#filtros').onclick = (e) => { if (e.target.dataset.f) { filtro = e.target.dataset.f; pintar(); } };
+if (pin) cargar(); else $('#entrar').hidden = false;
+// se actualiza sola cada 30 segundos mientras está abierta
+setInterval(() => { if (pin && !$('#panel').hidden && !document.hidden && !document.querySelector('[data-ok]')) cargar(); }, 30000);
+</script>
+</body>
+</html>
