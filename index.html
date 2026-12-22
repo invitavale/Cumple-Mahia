@@ -383,6 +383,17 @@ section{position:relative}
 </section>
 </main>
 
+<!-- AVISO: DESLIZA (sale 3 segundos después de entrar y se va al hacer scroll) -->
+<style>
+#desliza{position:fixed;z-index:40;right:max(5px,calc(50% - 214px));bottom:16px;width:74px;padding:9px 0 7px;display:flex;flex-direction:column;align-items:center;gap:3px;border:2px solid var(--gold);border-radius:24px;background:var(--cream);color:var(--navy);font:400 16px/1.1 var(--tit);cursor:pointer;box-shadow:0 8px 18px rgba(42,74,138,.28);opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .5s,transform .5s,visibility .5s}
+#desliza.on{opacity:1;visibility:visible;transform:none}
+#desliza svg{animation:baja 1.3s ease-in-out infinite}
+@keyframes baja{0%,100%{transform:translateY(-3px)}50%{transform:translateY(5px)}}
+</style>
+<button id="desliza" type="button">Desliza
+  <svg aria-hidden="true" width="26" height="30" viewBox="0 0 24 28" fill="none" stroke="#C48F25" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v21M4 16l8 8 8-8"/></svg>
+</button>
+
 <!-- MODAL BANCO -->
 <style>
 #banco{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(42,74,138,.45)}
@@ -681,12 +692,23 @@ $('#abrir').addEventListener('click', () => {
 });
 
 /* pasar de la tarjeta a la invitación (sola, o antes si tocan la tarjeta) */
+const desliza = $('#desliza');
+function avisarDesliza() {
+  const espera = setTimeout(() => desliza.classList.add('on'), 3000);
+  const quitar = () => {
+    if (window.scrollY < 40) return;
+    clearTimeout(espera); desliza.classList.remove('on');
+    window.removeEventListener('scroll', quitar);
+  };
+  window.addEventListener('scroll', quitar, { passive: true });
+}
+desliza.addEventListener('click', () => window.scrollBy({ top: window.innerHeight * .85, behavior: 'smooth' }));
 let entrando = false;
 function entrar() {
   if (entrando) return; entrando = true;
   const fin = () => {
     if (hasG) gsap.killTweensOf('.chispa, #tarjetaNom span, .tarjeta .joya');
-    intro.remove(); document.body.classList.remove('cerrado');
+    intro.remove(); document.body.classList.remove('cerrado'); avisarDesliza();
     if (hasG) { gsap.set(['.hero-t', '.arco', '.nombre'], { opacity: 1 }); entradaHero(); ScrollTrigger.refresh(); }
   };
   if (!hasG) { fin(); return; }
